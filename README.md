@@ -1,19 +1,19 @@
 # Control-System-Learning
 
-A hands-on learning repository for practical control systems. The goal is to connect control theory with measurement, estimation, filtering, simulation, and embedded implementation, then apply that experience to an ESP32-based quadcopter.
+A hands-on learning repository for practical control systems. The goal is to connect control theory with measurement, modelling, and embedded implementation, then apply that experience to an ESP32-based quadcopter.
 
-The projects are intentionally small and are completed one at a time. Embedded projects use C with ESP-IDF. Control algorithms will first be explored in software simulation, then moved to hardware when suitable components are available.
+The projects are intentionally small and are completed one at a time. Embedded projects use C with ESP-IDF.
 
 ## Development Setup
 
 - **Board:** ESP32 DevKit V1 with ESP-WROOM-32, 30 pins
-- **Embedded framework:** ESP-IDF
+- **Embedded framework:** ESP-IDF v6.1.1
 - **Embedded language:** C
 - **IDE:** Visual Studio Code with the ESP-IDF extension
 - **Typical workflow:** Build, Flash, and Monitor
-- **Simulation:** Python for control-system models and plots
+- **Analysis:** Python for plots and model comparison
 
-Each embedded experiment is intended to be a standalone ESP-IDF project.
+Each embedded experiment is a standalone ESP-IDF project.
 
 ## Roadmap
 
@@ -22,13 +22,13 @@ Each embedded experiment is intended to be a standalone ESP-IDF project.
 | 1 | Sampling, ADC input, and measurement | Complete |
 | 2 | Sensor communication and measurement | Complete |
 | 3 | Filtering and attitude estimation | Complete |
-| 4 | Signal conditioning and thresholds | Planned |
-| 5 | Event handling and state machines | Planned |
-| 6 | PID design and simulation | Planned |
-| 7 | DualShock 4 setpoint input | Planned |
-| 8 | Encoder-based motor control | Planned; requires new hardware |
-| 9 | Quadcopter control simulation | Planned |
-| Final | ESP32 quadcopter | Planned |
+| 4 | Signal conditioning and thresholds | Complete |
+| 5 | Event handling | Complete |
+| 6 | Closed-loop control on an RC circuit | In progress |
+| 7 | BLDC motor and ESC actuation | Planned; requires new hardware |
+| 8 | Single-axis test rig | Planned; requires new hardware |
+| 9 | Pilot input and safety | Planned |
+| 10 | Quadcopter | Planned |
 
 ## Level 1: Sampling
 
@@ -40,8 +40,6 @@ Each embedded experiment is intended to be a standalone ESP-IDF project.
 | `Potentiometer_Setpoint` | Read a potentiometer through the ESP32 ADC and map the reading to a setpoint. | Complete |
 | `ADC_Multimeter_Check` | Compare the ESP32 ADC voltage estimate with a multimeter reading. | Complete |
 
-Basic buzzer GPIO exercises are omitted because they do not add control-system practice to this learning path.
-
 ## Level 2: Sensor Processing
 
 **Folder:** `Level-2_Sensor_Processing`
@@ -50,9 +48,7 @@ Basic buzzer GPIO exercises are omitted because they do not add control-system p
 |---|---|---|
 | `MPU6050_Gyro_Bias` | Measure stationary gyroscope bias and output variation. | Complete |
 | `Accelerometer_Tilt_Angle` | Estimate roll and pitch from the accelerometer and gravity vector. | Complete |
-| `BME280_Environment_Logger` | Read and log compensated temperature, pressure, and humidity measurements. | Complete |
-
-I²C communication was verified as part of the MPU6050 and BME280 projects, so a separate I²C scan project is not included.
+| `BME280_Environment_Logger` | Read and log compensated temperature, pressure, and humidity. | Complete |
 
 ## Level 3: Filtering
 
@@ -63,118 +59,89 @@ I²C communication was verified as part of the MPU6050 and BME280 projects, so a
 | `Moving_Average_Filter` | Compare raw MPU6050 gyroscope measurements with a moving average. | Complete |
 | `Complementary_Filter` | Combine gyroscope integration and accelerometer angles to estimate roll and pitch. | Complete |
 
-The accelerometer can estimate roll and pitch from gravity, but it cannot determine yaw on its own.
-
 ## Level 4: Signal Conditioning
 
-**Folder:** `Level-4_Signal_Conditioning`
+**Folder:** `Level-4_Signal Conditioning`
 
-| Project | Description |
-|---|---|
-| `LDR_Hysteresis` | Read an LDR and use hysteresis to avoid rapid switching near a light threshold. |
-| `Potentiometer_Mode_Selection` | Use a potentiometer to set a reference or select a control range. |
+| Project | Description | Status |
+|---|---|---|
+| `LDR_Hysteresis` | Use hysteresis to avoid rapid switching near a light threshold. | Complete |
+| `Potentiometer_Mode_Selection` | Select a control range with a potentiometer. | Complete |
 
 ## Level 5: Event Handling
 
 **Folder:** `Level-5_Event_Handling`
 
-| Project | Description |
-|---|---|
-| `PIR_Event_Timing` | Observe PIR trigger behavior, timing, and event handling. |
-| `Sensor_State_Machine` | Combine sensor events, a switch, and buzzer status into a simple state machine. |
-| `MQ_Sensor_Threshold_Logger` | Log the FC-22 gas sensor output and explore slow response and threshold behavior. |
-
-These projects focus on event and threshold logic rather than PID control. The MQ module’s analog output must be checked before connection to an ESP32 ADC input.
-
-## Level 6: PID Simulation
-
-**Folder:** `Level-6_PID_Simulation`
-
-| Project | Description |
-|---|---|
-| `First_Order_Step_Response` | Model a simple plant and inspect its response to a step reference. |
-| `PID_Comparison` | Compare P, PI, PD, and PID responses using simulation plots. |
-| `PID_Anti_Windup` | Explore output saturation, integral windup, and recovery. |
-| `Derivative_Filtering` | Study the effect of noise on the derivative term and apply filtering. |
-| `Fixed_Dt_PID` | Run the controller at a fixed time step and inspect timing behavior. |
-
-Simulation lets us study controller behavior before applying an algorithm to physical hardware.
-
-## Level 7: DualShock 4 Input
-
-**Folder:** `Level-7_Gamepad_Control`
-
-| Project | Description |
-|---|---|
-| `DualShock4_Input` | Read buttons and joystick values from the PS4 controller using the ESP32. |
-| `Stick_Setpoint_Mapping` | Normalize joystick input and map it to a bounded reference. |
-| `Deadzone_And_Rate_Limit` | Reduce stick drift and limit abrupt command changes. |
-| `Controller_Link_Failsafe` | Detect lost input and return the system to a safe state. |
-
-The DualShock 4 is intended for bench experiments and simulation input. It is not the planned flight-critical radio link.
-
-## Level 8: Motor Control
-
-**Folder:** `Level-8_Motor_Control`
-
-| Project | Description | Additional hardware |
+| Project | Description | Status |
 |---|---|---|
-| `Encoder_RPM_Measurement` | Measure motor speed from encoder pulses. | Encoder-equipped DC motor and suitable driver |
-| `Open_Loop_Motor_Test` | Characterize motor command versus measured speed. | Same motor, driver, and suitable power source |
-| `Encoder_Motor_Speed_PID` | Build and tune a closed-loop motor speed controller. | Same |
+| `PIR_Event_Timing` | Observe PIR trigger behavior and output timing. | Complete |
 
-The listed brushless fan has no documented encoder feedback, so it is not a substitute for the encoder motor project. The water pump and fan require suitable external drivers and power supplies; neither should be connected directly to an ESP32 GPIO.
+State-machine practice moved to Level 9, where it is used for arming and failsafe logic.
 
-## Level 9: Quadcopter Control
+## Level 6: Closed-Loop Control
 
-**Folder:** `Level-9_Drone_Control`
+**Folder:** `Level-6_Closed_Loop_Control`
 
-| Project | Description |
-|---|---|
-| `Quadcopter_Mixer_Simulation` | Map roll, pitch, yaw, and throttle commands to four motor outputs in simulation. |
-| `Rate_And_Angle_Loops` | Explore inner rate and outer attitude loops in simulation. |
-| `Arming_And_Output_Limits` | Define startup states, motor output limits, and arming behavior. |
-| `Timing_And_Failsafe` | Simulate loop timing and loss-of-control-input behavior. |
+The plant is a real first-order system: `GPIO25 (DAC) -> 1 kOhm -> output node -> GPIO34 (ADC)`, with a 1000 uF capacitor from the output node to GND. The control loop runs every 20 ms.
 
-## Final Project: ESP32 Quadcopter
+| Project | Description | Status |
+|---|---|---|
+| `RC_Step_Response` | Measure the step response and identify the time constant. | Complete |
+| `RC_PID_Comparison` | Compare P, PI, and PID control on the real circuit. | Complete |
+| `RC_Anti_Windup` | Study actuator limits and integral windup. | Next |
+| `RC_Derivative_Filtering` | Reduce noise amplification in the derivative term. | Planned |
+| `RC_Disturbance_Rejection` | Measure recovery from a load disturbance. | Planned |
 
-**Folder:** `Final_ESP32_Drone`
+### Results
 
-The final goal is a small quadcopter with a 3D-printed frame and an ESP32-based flight-control implementation. The target design is a 3-inch micro quadcopter.
+Step response: measured time constant of 0.78 s (nominal RC = 1 s), with no missed samples.
 
-The flight hardware will be selected as a compatible set when the learning stages are complete. This includes motors, propellers, ESC, power distribution, battery, required voltage regulation, and a dedicated RC transmitter and receiver.
+| Controller | Steady-state error | Overshoot | Rise time |
+|---|---|---|---|
+| P | 631 mV | 0 mV | 0.54 s |
+| PI | 0 mV | 41 mV | 0.88 s |
+| PID | 2 mV | 31 mV | 1.54 s |
 
-The battery currently listed in the inventory has unknown specifications and is not assumed suitable for powering a motor or drone.
+The PID rise time is not directly comparable: the PID run started from 1.9 V and suffered integral windup.
 
-## Available Hardware
+![PID run showing integral windup](Images/Image-1.png)
 
-| Item | Learning use |
-|---|---|
-| ESP32 DevKit V1 | Main embedded development board |
-| STM32F446RE | Optional microcontroller comparison |
-| MPU6050 / GY-521 | Gyroscope and accelerometer experiments |
-| BME280 | Temperature, pressure, and humidity logging |
-| Potentiometer | ADC input and setpoint |
-| Multimeter | Voltage measurement and ADC comparison |
-| LDRs | Analog light sensing and threshold experiments |
-| HC-SR501 PIR | Motion event detection |
-| FC-22 MQ sensor board | Slow sensor response and threshold logging |
-| Buzzer | Status and event notification |
-| Breadboard and jumper wires | Prototyping |
-| Switch | Input and mode selection |
-| Resistors | Signal conditioning and sensor circuits |
-| 1000 µF capacitor | Future low-voltage supply experiments after checking polarity and rating |
-| Water pump and brushless fan | Load observation after obtaining suitable driver and power hardware |
-| PS4 DualShock 4 | Bench setpoint and simulation input |
+Observations:
 
-The **MG90S servo** and **INA219 sensor** are faulty and are excluded from active projects.
+- The control signal stays at 0 while the capacitor discharges slowly, so the integrator winds up. The response to the next reference step is delayed by about 2 s.
+- The circuit charges much faster than it discharges. The likely cause is that the DAC output can barely sink current.
+- The derivative term amplifies measurement noise: the steady-state control signal deviation is about 148 mV with PID and 31 mV with PI.
+
+## Level 7: BLDC Motor and ESC Actuation
+
+Drive a brushless motor through an ESC and measure the command-to-thrust characteristic.
+
+## Level 8: Single-Axis Test Rig
+
+Tune the inner rate loop first, then the outer angle loop, on real motors and an IMU.
+
+## Level 9: Pilot Input and Safety
+
+DualShock 4 or RC input, deadzone, rate limiting, arming state machine, and failsafe. The DualShock 4 is for bench experiments only, not the flight radio link.
+
+## Level 10: Quadcopter
+
+Motor mixer, three-axis control, and flight tests. The target is a 3-inch quadcopter with a 3D-printed frame, an ESP32 flight controller, and a dedicated RC transmitter and receiver.
+
+## Hardware
+
+**In use:** ESP32 DevKit V1, MPU6050, BME280, HC-SR501 PIR, LDRs, potentiometer, resistors, 1000 uF capacitor, breadboard, multimeter.
+
+**Also available:** STM32F446RE, buzzers, switch, FC-22 MQ sensor board, PS4 DualShock 4, water pump, brushless fan. The pump and fan need suitable drivers and power supplies and must not be connected to a GPIO.
+
+**To be obtained:** brushless motors, propellers, ESC, battery, power distribution, test rig parts, RC transmitter and receiver.
+
+The **MG90S servo** and **INA219 sensor** are faulty and excluded. The battery in the current inventory has unknown specifications and is not assumed suitable for motors.
 
 ## Project Workflow
-
-For each project:
 
 1. Connect the hardware according to the project instructions.
 2. Open the project folder in VS Code with the ESP-IDF extension.
 3. Select the ESP32 target and serial port.
 4. Run **Build**, then **Flash**, then **Monitor**.
-5. Observe and record the output before moving to the next experiment.
+5. Record the output before moving to the next experiment.
