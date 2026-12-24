@@ -2,18 +2,18 @@
 
 A hands-on learning repository for practical control systems. The goal is to connect control theory with measurement, modelling, and embedded implementation, then apply that experience to an ESP32-based quadcopter.
 
-The projects are intentionally small and are completed one at a time. Embedded projects use C with ESP-IDF.
+The projects are intentionally small and are completed one at a time. Embedded projects use C with ESP-IDF. The hardware-in-the-loop plant runs on an STM32.
 
 ## Development Setup
 
-- **Board:** ESP32 DevKit V1 with ESP-WROOM-32, 30 pins
-- **Embedded framework:** ESP-IDF v6.1.1
+- **Controller board:** ESP32 DevKit V1 with ESP-WROOM-32, 30 pins
+- **Plant emulator:** STM32F446RE
+- **Embedded frameworks:** ESP-IDF v6.1.1, STM32 HAL
 - **Embedded language:** C
-- **IDE:** Visual Studio Code with the ESP-IDF extension
-- **Typical workflow:** Build, Flash, and Monitor
+- **IDEs:** Visual Studio Code with the ESP-IDF extension, STM32CubeIDE
 - **Analysis:** Python for plots and model comparison
 
-Each embedded experiment is a standalone ESP-IDF project.
+Each ESP32 experiment is a standalone ESP-IDF project.
 
 ## Roadmap
 
@@ -24,11 +24,10 @@ Each embedded experiment is a standalone ESP-IDF project.
 | 3 | Filtering and attitude estimation | Complete |
 | 4 | Signal conditioning and thresholds | Complete |
 | 5 | Event handling | Complete |
-| 6 | Closed-loop control on an RC circuit | In progress |
-| 7 | BLDC motor and ESC actuation | Planned; requires new hardware |
-| 8 | Single-axis test rig | Planned; requires new hardware |
-| 9 | Pilot input and safety | Planned |
-| 10 | Quadcopter | Planned |
+| 6 | Closed-loop control on an RC circuit | Complete |
+| 7 | Plant dynamics and hardware-in-the-loop | In progress |
+| 8 | Drone software foundations | Planned |
+| 9 | Drone hardware and flight | Planned; requires new hardware |
 
 ## Level 1: Sampling
 
@@ -76,25 +75,25 @@ Each embedded experiment is a standalone ESP-IDF project.
 |---|---|---|
 | `PIR_Event_Timing` | Observe PIR trigger behavior and output timing. | Complete |
 
-State-machine practice moved to Level 9, where it is used for arming and failsafe logic.
+State-machine practice moved to Level 8, where it is used for arming and failsafe logic.
 
 ## Level 6: Closed-Loop Control
 
 **Folder:** `Level-6_Closed_Loop_Control`
 
-The plant is a real first-order system: `GPIO25 (DAC) -> 1 kOhm -> output node -> GPIO34 (ADC)`, with a 1000 uF capacitor from the output node to GND. The control loop runs every 20 ms.
+The plant is a real first-order circuit: `GPIO25 (DAC) -> 1 kOhm -> output node -> GPIO34 (ADC)`, with a 1000 uF capacitor from the output node to GND. From the anti-windup project onward, a 4.7 kOhm resistor from the output node to GND provides a discharge path. The control loop runs every 20 ms.
 
 | Project | Description | Status |
 |---|---|---|
 | `RC_Step_Response` | Measure the step response and identify the time constant. | Complete |
 | `RC_PID_Comparison` | Compare P, PI, and PID control on the real circuit. | Complete |
-| `RC_Anti_Windup` | Study actuator limits and integral windup. | Next |
-| `RC_Derivative_Filtering` | Reduce noise amplification in the derivative term. | Planned |
-| `RC_Disturbance_Rejection` | Measure recovery from a load disturbance. | Planned |
+| `RC_Anti_Windup` | Compare no anti-windup, clamping, and back-calculation. | Complete |
+| `RC_Derivative_Filtering` | Reduce noise amplification in the derivative term. | Complete |
+| `RC_Disturbance_Rejection` | Measure recovery from a load disturbance. | Complete |
 
-### Results
+### Step response and controller comparison
 
-Step response: measured time constant of 0.78 s (nominal RC = 1 s), with no missed samples.
+Measured time constant: 0.78 s (nominal RC = 1 s).
 
 | Controller | Steady-state error | Overshoot | Rise time |
 |---|---|---|---|
@@ -106,33 +105,85 @@ The PID rise time is not directly comparable: the PID run started from 1.9 V and
 
 ![PID run showing integral windup](Images/Image-1.png)
 
-Observations:
+### Anti-windup
 
-- The control signal stays at 0 while the capacitor discharges slowly, so the integrator winds up. The response to the next reference step is delayed by about 2 s.
-- The circuit charges much faster than it discharges. The likely cause is that the DAC output can barely sink current.
-- The derivative term amplifies measurement noise: the steady-state control signal deviation is about 148 mV with PID and 31 mV with PI.
+| Method | Time to leave saturation | Time to first reach the new reference | Undershoot |
+|---|---|---|---|
+| None | 3.18 s | 5.10 s | 30 mV |
+| Clamping | 0.00 s | 1.84 s | 216 mV |
+| Back-calculation | 0.00 s | 1.84 s | 243 mV |
 
-## Level 7: BLDC Motor and ESC Actuation
+Anti-windup removes the delay, but the slowly discharging plant then produces undershoot.
 
-Drive a brushless motor through an ESC and measure the command-to-thrust characteristic.
+![Anti-windup comparison](Images/Image-2.png)
 
-## Level 8: Single-Axis Test Rig
+### Derivative filtering
 
-Tune the inner rate loop first, then the outer angle loop, on real motors and an IMU.
+| Controller | Control signal noise (std) | Rise time | Overshoot |
+|---|---|---|---|
+| PI | 13.3 mV | 0.76 s | 26 mV |
+| PID, unfiltered | 126.0 mV | 0.78 s | 41 mV |
+| PID, Tf = 50 ms | 29.2 mV | 0.84 s | 32 mV |
+| PID, Tf = 200 ms | 18.6 mV | 0.86 s | 39 mV |
 
-## Level 9: Pilot Input and Safety
+On this first-order plant the derivative term adds noise without a useful benefit.
 
-DualShock 4 or RC input, deadzone, rate limiting, arming state machine, and failsafe. The DualShock 4 is for bench experiments only, not the flight radio link.
+![Derivative filtering results](Images/Image-3.png)
 
-## Level 10: Quadcopter
+### Disturbance rejection
 
-Motor mixer, three-axis control, and flight tests. The target is a 3-inch quadcopter with a 3D-printed frame, an ESP32 flight controller, and a dedicated RC transmitter and receiver.
+An extra 4.7 kOhm load is switched in through GPIO26.
+
+| Controller | Peak deviation | Recovery time | Error under load |
+|---|---|---|---|
+| P | -94 mV | Does not recover | -88 mV |
+| PI | -64 mV | 1.30 s | 0 mV |
+
+![Disturbance rejection](Images/Image-4.png)
+
+## Level 7: Plant Dynamics
+
+**Folder:** `Level-7_Plant_Dynamics`
+
+| Project | Description | Status |
+|---|---|---|
+| `LED_LDR_Light_Control` | PI light control with PWM and a nonlinear sensor. | Implemented |
+| `HIL_Second_Order_Control` | Control an oscillatory plant emulated on the STM32. | Complete |
+| `HIL_Cascade_Rate_Angle` | Cascaded rate and angle control of an emulated drone axis. | Next |
+
+### HIL second-order control
+
+The STM32 runs `y'' + 1.2 y' + 9 y = 9 u` at 1 kHz. Wiring: ESP32 GPIO25 to STM32 PA0, STM32 PA4 to ESP32 GPIO34, and a common GND. To rebuild the STM32 project, open the `.ioc` file in `stm32/` and generate the code to restore the HAL drivers.
+
+| Controller | Steady-state error | Overshoot | Settling time (+/-50 mV) |
+|---|---|---|---|
+| Open loop | 13 mV | 503 mV | 4.5 s |
+| P | 667 mV | 479 mV | 4.4 s |
+| PI | 12 mV | 125 mV | 6.4 s |
+| PID | 0 mV | 123 mV | 0.9 s |
+
+Settling times are computed from the log using a 0.5 s moving average. The P controller error matches the theoretical value of 667 mV.
+
+![HIL second-order plant response](Images/Image-5.png)
+
+## Level 8: Drone Software Foundations
+
+| Project | Description |
+|---|---|
+| `MPU6050_Fast_Loop` | 500 Hz loop timing, jitter, and filter delay. |
+| `DualShock4_Setpoint` | Deadzone, rate limiting, and link loss. |
+| `Arming_Failsafe` | Arming state machine and safe state. |
+| `Quad_Mixer_Simulation` | Map roll, pitch, yaw, and throttle to four motor commands. |
+
+## Level 9: Drone Hardware and Flight
+
+ESC and motor characterization, a single-axis test rig, then a 3-inch quadcopter with a 3D-printed frame, an ESP32 flight controller, and a dedicated RC transmitter and receiver.
 
 ## Hardware
 
-**In use:** ESP32 DevKit V1, MPU6050, BME280, HC-SR501 PIR, LDRs, potentiometer, resistors, 1000 uF capacitor, breadboard, multimeter.
+**Used so far:** ESP32 DevKit V1, STM32F446RE, MPU6050, BME280, HC-SR501 PIR, LDRs, potentiometer, resistors, 1000 uF capacitor, breadboard, multimeter.
 
-**Also available:** STM32F446RE, buzzers, switch, FC-22 MQ sensor board, PS4 DualShock 4, water pump, brushless fan. The pump and fan need suitable drivers and power supplies and must not be connected to a GPIO.
+**Also available:** buzzers, switch, FC-22 MQ sensor board, PS4 DualShock 4, water pump, brushless fan. The pump and fan need suitable drivers and power supplies and must not be connected to a GPIO.
 
 **To be obtained:** brushless motors, propellers, ESC, battery, power distribution, test rig parts, RC transmitter and receiver.
 
